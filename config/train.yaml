@@ -1,0 +1,21 @@
+# Training hyper-parameters shared by all models. Per-experiment overrides: `train:` in experiments.yaml.
+learning_rate: 1.0e-4          # starting learning rate
+lr_scheduler_type: linear      # decays linearly to 0 at the last step (CALT supports: linear | constant)
+warmup_steps: 2000             # converted to CALT's warmup_ratio from the real total step count
+weight_decay: 0.0
+batch_size: 16                 # global batch (one GPU per model)
+num_train_epochs: 10
+seed: 42
+bf16: true                     # bf16 autocast on GPU (CALT's TrainingArguments do not expose it)
+tf32: true
+# --- runtime-only settings (do NOT change a run's config hash) ---
+test_batch_size: 100
+num_workers: 4
+eval_steps: 25000              # CALT runs full generation on the test set at every eval
+save_steps: 25000              # checkpoint interval = resume granularity
+save_total_limit: 1
+logging_steps: 200
+eval_generation_max_length: 64 # new tokens during in-training evaluation (targets are <= ~30 tokens)
+wandb:
+  enabled: true
+  project: qr-calt

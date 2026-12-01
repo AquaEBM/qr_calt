@@ -1,0 +1,5 @@
+# Defaults for `scheduler.py worker` / `run` (override with --gpus / --cpu-jobs).
+gpus: [0]          # one model per GPU; a GPU already leased by another worker is skipped
+cpu_jobs: 2                    # concurrent CPU-only jobs (pyzbar baselines)
+retries: 2                     # failed jobs are re-launched and resume from their checkpoint
+poll_seconds: 10               # how often a worker looks at the queue

@@ -1,0 +1,9 @@
+calt-x>=1.6.0       # also installs torch / transformers
+segno
+pyzbar              # needs the system library: apt install libzbar0
+numpy
+matplotlib
+wordfreq
+nltk
+wandb
+pytest

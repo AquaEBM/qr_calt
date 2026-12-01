@@ -1,0 +1,680 @@
+base_v3_m0:
+  kind: model
+  dataset: v3_L_m0
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  - flip
+  - burst
+  - gen
+  train: {}
+  paper: Fig6/Tab3/Tab5 base
+da_burst_v3_m0:
+  kind: model
+  dataset: v3_L_m0
+  version: 3
+  ec: L
+  order: 7
+  damage: burst
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  - burst
+  train: {}
+  paper: Fig6b DA
+da_flip_v3_m0:
+  kind: model
+  dataset: v3_L_m0
+  version: 3
+  ec: L
+  order: 7
+  damage: flip
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  - flip
+  train: {}
+  paper: Fig6a DA
+maskcls_v3:
+  kind: model
+  dataset: v3_L_maskcls
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: maskcls
+  model: model_classifier
+  priority: 1
+  suites: []
+  train:
+    num_train_epochs: 1
+  paper: AppC
+order0_v3_m0:
+  kind: model
+  dataset: v3_L_m0
+  version: 3
+  ec: L
+  order: 0
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  train: {}
+  paper: Tab2 (a)
+order2_v3_m0:
+  kind: model
+  dataset: v3_L_m0
+  version: 3
+  ec: L
+  order: 2
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  train: {}
+  paper: Tab2 (b)
+order5_v3_m0:
+  kind: model
+  dataset: v3_L_m0
+  version: 3
+  ec: L
+  order: 5
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  train: {}
+  paper: Tab2 (c)
+sens_H:
+  kind: model
+  dataset: v2_H_m0_sens
+  version: 2
+  ec: H
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  - flip
+  - burst
+  train: {}
+  paper: Fig7/8
+sens_L:
+  kind: model
+  dataset: v2_L_m0_sens
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  - flip
+  - burst
+  - dcecc
+  train: {}
+  paper: Fig7/8
+sens_M:
+  kind: model
+  dataset: v2_M_m0_sens
+  version: 2
+  ec: M
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  - flip
+  - burst
+  train: {}
+  paper: Fig7/8
+sens_Q:
+  kind: model
+  dataset: v2_Q_m0_sens
+  version: 2
+  ec: Q
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 1
+  suites:
+  - clean
+  - flip
+  - burst
+  train: {}
+  paper: Fig7/8
+auto_v3:
+  kind: model
+  dataset: v3_L_auto
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - permask
+  train: {}
+  paper: Tab1/App B
+main_v1_m0:
+  kind: model
+  dataset: v1_L_m0
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v1_m1:
+  kind: model
+  dataset: v1_L_m1
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v1_m2:
+  kind: model
+  dataset: v1_L_m2
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v1_m3:
+  kind: model
+  dataset: v1_L_m3
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v1_m4:
+  kind: model
+  dataset: v1_L_m4
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v1_m5:
+  kind: model
+  dataset: v1_L_m5
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v1_m6:
+  kind: model
+  dataset: v1_L_m6
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v1_m7:
+  kind: model
+  dataset: v1_L_m7
+  version: 1
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m0:
+  kind: model
+  dataset: v2_L_m0
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m1:
+  kind: model
+  dataset: v2_L_m1
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m2:
+  kind: model
+  dataset: v2_L_m2
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m3:
+  kind: model
+  dataset: v2_L_m3
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m4:
+  kind: model
+  dataset: v2_L_m4
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m5:
+  kind: model
+  dataset: v2_L_m5
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m6:
+  kind: model
+  dataset: v2_L_m6
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v2_m7:
+  kind: model
+  dataset: v2_L_m7
+  version: 2
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v3_m1:
+  kind: model
+  dataset: v3_L_m1
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v3_m2:
+  kind: model
+  dataset: v3_L_m2
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v3_m3:
+  kind: model
+  dataset: v3_L_m3
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v3_m4:
+  kind: model
+  dataset: v3_L_m4
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v3_m5:
+  kind: model
+  dataset: v3_L_m5
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v3_m6:
+  kind: model
+  dataset: v3_L_m6
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+main_v3_m7:
+  kind: model
+  dataset: v3_L_m7
+  version: 3
+  ec: L
+  order: 7
+  damage: null
+  task: decode
+  model: model_bart
+  priority: 2
+  suites:
+  - clean
+  train: {}
+  paper: Tab3
+sens_H_daburst:
+  kind: model
+  dataset: v2_H_m0_sens
+  version: 2
+  ec: H
+  order: 7
+  damage: burst
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - burst
+  train: {}
+  paper: Fig7b DA
+sens_H_daflip:
+  kind: model
+  dataset: v2_H_m0_sens
+  version: 2
+  ec: H
+  order: 7
+  damage: flip
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - flip
+  train: {}
+  paper: Fig7a/8 DA
+sens_L_daburst:
+  kind: model
+  dataset: v2_L_m0_sens
+  version: 2
+  ec: L
+  order: 7
+  damage: burst
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - burst
+  train: {}
+  paper: Fig7b DA
+sens_L_daflip:
+  kind: model
+  dataset: v2_L_m0_sens
+  version: 2
+  ec: L
+  order: 7
+  damage: flip
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - flip
+  - dcecc
+  train: {}
+  paper: Fig7a/8 DA
+sens_M_daburst:
+  kind: model
+  dataset: v2_M_m0_sens
+  version: 2
+  ec: M
+  order: 7
+  damage: burst
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - burst
+  train: {}
+  paper: Fig7b DA
+sens_M_daflip:
+  kind: model
+  dataset: v2_M_m0_sens
+  version: 2
+  ec: M
+  order: 7
+  damage: flip
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - flip
+  train: {}
+  paper: Fig7a/8 DA
+sens_Q_daburst:
+  kind: model
+  dataset: v2_Q_m0_sens
+  version: 2
+  ec: Q
+  order: 7
+  damage: burst
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - burst
+  train: {}
+  paper: Fig7b DA
+sens_Q_daflip:
+  kind: model
+  dataset: v2_Q_m0_sens
+  version: 2
+  ec: Q
+  order: 7
+  damage: flip
+  task: decode
+  model: model_bart
+  priority: 3
+  suites:
+  - clean
+  - flip
+  train: {}
+  paper: Fig7a/8 DA
+baseline_v3_L_m0:
+  kind: baseline
+  dataset: v3_L_m0
+  version: 3
+  ec: L
+  priority: 0
+  suites:
+  - flip
+  - burst
+  - theory
+  paper: pyzbar + Theorem 4.1 baseline
+baseline_v2_L_m0_sens:
+  kind: baseline
+  dataset: v2_L_m0_sens
+  version: 2
+  ec: L
+  priority: 0
+  suites:
+  - flip
+  - burst
+  - theory
+  paper: pyzbar + Theorem 4.1 baseline
+baseline_v2_M_m0_sens:
+  kind: baseline
+  dataset: v2_M_m0_sens
+  version: 2
+  ec: M
+  priority: 0
+  suites:
+  - flip
+  - burst
+  - theory
+  paper: pyzbar + Theorem 4.1 baseline
+baseline_v2_Q_m0_sens:
+  kind: baseline
+  dataset: v2_Q_m0_sens
+  version: 2
+  ec: Q
+  priority: 0
+  suites:
+  - flip
+  - burst
+  - theory
+  paper: pyzbar + Theorem 4.1 baseline
+baseline_v2_H_m0_sens:
+  kind: baseline
+  dataset: v2_H_m0_sens
+  version: 2
+  ec: H
+  priority: 0
+  suites:
+  - flip
+  - burst
+  - theory
+  paper: pyzbar + Theorem 4.1 baseline

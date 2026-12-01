@@ -1,0 +1,10 @@
+# Encoder-only mask classifier (CALT `encoder_classifier`), 8 classes (mask 0-7).
+model_type: encoder_classifier
+num_encoder_layers: 6
+num_encoder_heads: 8
+num_decoder_layers: 6          # unused by the classifier, required by CALT's config schema
+num_decoder_heads: 8
+d_model: 512
+encoder_ffn_dim: 2048
+decoder_ffn_dim: 2048
+max_sequence_length: 1024

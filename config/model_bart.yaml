@@ -1,0 +1,12 @@
+# BART (HF BartForConditionalGeneration, random init) for the decoding task.
+# These are all the architecture parameters CALT's `bart` mapping exposes; everything else
+# (dropout 0.1, GELU, learned positions, tied embeddings, ...) is the HF BartConfig default.
+model_type: bart
+num_encoder_layers: 6
+num_encoder_heads: 8
+num_decoder_layers: 6
+num_decoder_heads: 8
+d_model: 512
+encoder_ffn_dim: 2048
+decoder_ffn_dim: 2048
+max_sequence_length: 1024      # positions; inputs are ~211 tokens with 4-bit grouping

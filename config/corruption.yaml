@@ -1,0 +1,6 @@
+input_group_bits: 4            # input bits are packed into 4-bit tokens (16 symbols); targets stay char-level
+augmentation:                  # used only by data-augmentation (DA) experiments; one level drawn per batch
+  max_flip: 20                 # k ~ U{0..20} random bit flips
+  max_burst: 10                # n ~ U{0..10} bursts
+  burst_size: 3                # 3x3 squares
+  burst_mode: force1           # force all bits in the square to 1

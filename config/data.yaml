@@ -1,0 +1,227 @@
+root: data
+tranco:
+  url: https://tranco-list.eu/top-1m.csv.zip
+filters:
+  charset_regex: ^[a-z0-9.\-]+$
+split:
+  n_train: 500000
+  n_test: 1000
+auto_mask:
+  test_per_mask: 1000
+mask_classification:
+  n_train_domains: 100000
+  n_test_domains: 1000
+generalization:
+  n: 5000
+  seed: 0
+  max_domain_len: 24
+  tlds:
+  - com
+  - org
+  - co
+  - net
+  - io
+  - info
+  - biz
+  - me
+  first_word_len:
+  - 3
+  - 6
+  word_len:
+  - 3
+  - 10
+  wordfreq_top_n: 60000
+  leetspeak:
+    map:
+      a: '4'
+      e: '3'
+      i: '1'
+      o: '0'
+      s: '5'
+      t: '7'
+    replace_prob: 0.5
+  random_alphabet_len:
+  - 3
+  - 15
+  swahili_wordlist_url: https://raw.githubusercontent.com/LibreOffice/dictionaries/master/sw_TZ/sw_TZ.dic
+datasets:
+  v1_L_m0:
+    kind: main
+    version: 1
+    ec: L
+    mask: 0
+    maxlen: 24
+  v1_L_m1:
+    kind: main
+    version: 1
+    ec: L
+    mask: 1
+    maxlen: 24
+  v1_L_m2:
+    kind: main
+    version: 1
+    ec: L
+    mask: 2
+    maxlen: 24
+  v1_L_m3:
+    kind: main
+    version: 1
+    ec: L
+    mask: 3
+    maxlen: 24
+  v1_L_m4:
+    kind: main
+    version: 1
+    ec: L
+    mask: 4
+    maxlen: 24
+  v1_L_m5:
+    kind: main
+    version: 1
+    ec: L
+    mask: 5
+    maxlen: 24
+  v1_L_m6:
+    kind: main
+    version: 1
+    ec: L
+    mask: 6
+    maxlen: 24
+  v1_L_m7:
+    kind: main
+    version: 1
+    ec: L
+    mask: 7
+    maxlen: 24
+  v2_L_m0:
+    kind: main
+    version: 2
+    ec: L
+    mask: 0
+    maxlen: 24
+  v2_L_m1:
+    kind: main
+    version: 2
+    ec: L
+    mask: 1
+    maxlen: 24
+  v2_L_m2:
+    kind: main
+    version: 2
+    ec: L
+    mask: 2
+    maxlen: 24
+  v2_L_m3:
+    kind: main
+    version: 2
+    ec: L
+    mask: 3
+    maxlen: 24
+  v2_L_m4:
+    kind: main
+    version: 2
+    ec: L
+    mask: 4
+    maxlen: 24
+  v2_L_m5:
+    kind: main
+    version: 2
+    ec: L
+    mask: 5
+    maxlen: 24
+  v2_L_m6:
+    kind: main
+    version: 2
+    ec: L
+    mask: 6
+    maxlen: 24
+  v2_L_m7:
+    kind: main
+    version: 2
+    ec: L
+    mask: 7
+    maxlen: 24
+  v3_L_m0:
+    kind: main
+    version: 3
+    ec: L
+    mask: 0
+    maxlen: 24
+  v3_L_m1:
+    kind: main
+    version: 3
+    ec: L
+    mask: 1
+    maxlen: 24
+  v3_L_m2:
+    kind: main
+    version: 3
+    ec: L
+    mask: 2
+    maxlen: 24
+  v3_L_m3:
+    kind: main
+    version: 3
+    ec: L
+    mask: 3
+    maxlen: 24
+  v3_L_m4:
+    kind: main
+    version: 3
+    ec: L
+    mask: 4
+    maxlen: 24
+  v3_L_m5:
+    kind: main
+    version: 3
+    ec: L
+    mask: 5
+    maxlen: 24
+  v3_L_m6:
+    kind: main
+    version: 3
+    ec: L
+    mask: 6
+    maxlen: 24
+  v3_L_m7:
+    kind: main
+    version: 3
+    ec: L
+    mask: 7
+    maxlen: 24
+  v2_L_m0_sens:
+    kind: main
+    version: 2
+    ec: L
+    mask: 0
+    maxlen: 14
+  v2_M_m0_sens:
+    kind: main
+    version: 2
+    ec: M
+    mask: 0
+    maxlen: 14
+  v2_Q_m0_sens:
+    kind: main
+    version: 2
+    ec: Q
+    mask: 0
+    maxlen: 14
+  v2_H_m0_sens:
+    kind: main
+    version: 2
+    ec: H
+    mask: 0
+    maxlen: 14
+  v3_L_auto:
+    kind: auto
+    version: 3
+    ec: L
+    mask: null
+    maxlen: 24
+  v3_L_maskcls:
+    kind: maskcls
+    version: 3
+    ec: L
+    mask: null
+    maxlen: 24

@@ -1,0 +1,11 @@
+seed: 1234                     # fixed seed for the corrupted test sets (identical for models and baselines)
+batch_size: 100
+max_new_tokens: 64
+flips: {min: 0, max: 20}
+bursts: {min: 0, max: 10, size: 3, mode: force1}
+generalization:
+  sets: [english, german, swahili, shuffle, random_alphabet, misspelled, leetspeak, no_tld]
+  flip_curve_sets: [english, german, swahili, shuffle, random_alphabet, misspelled, leetspeak]
+baseline:                      # pyzbar rendering
+  module_pixels: 4
+  quiet_zone_modules: 4

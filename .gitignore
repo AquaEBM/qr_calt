@@ -1,0 +1,10 @@
+/.venv
+scheduler.log
+.pytest_cache/
+/data/
+/runs/
+/results/
+/logs/
+/reports/
+/queue/
+__pycache__/

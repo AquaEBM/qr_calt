@@ -1,16 +1,17 @@
-"""Job queue + workers (one model per GPU).  Settings: config/scheduler.yaml.  Single host.
+"""Job queue + workers.  Settings: config/scheduler.yaml.  Single host.
 
   python scheduler.py submit --all                 add every experiment to the queue (skips complete / already queued ones)
   python scheduler.py submit base_v3_m0 sens_L     add specific experiments  [--force-new] [--priority N]
-  python scheduler.py worker [--gpus 0,1] [--daemon]    start a worker that runs queued jobs on the GPUs it can lease
-  python scheduler.py run --all                    submit + worker in one go (what you usually want)
-  python scheduler.py status                       queue, GPU leases
+  python scheduler.py worker [--gpus 0,1] [--daemon]    start a worker; it runs one job per entry of --gpus (default: config/scheduler.yaml)
+  python scheduler.py status [--all]               queue and running jobs per GPU
   python scheduler.py cancel [EXP ...]             cancel pending jobs (all pending if none given); running jobs are not touched
 
 Queue semantics
 - Jobs run in (priority, submission order). Submitting while workers are busy appends behind the jobs already queued; running jobs are never preempted.
 - A running worker picks up jobs submitted after it started. Without --daemon it exits once nothing is pending or running; with --daemon it waits for new submissions.
-- Several workers may run side by side: each GPU is leased exclusively (a second worker asking for a busy GPU skips it), and an experiment can only run once at a time.
+- GPUs are NOT exclusive: several jobs can share a GPU (watch its memory). Either start several workers on the same GPU
+  (`worker --gpus 0` twice) or repeat the id inside one worker (`worker --gpus 0,0,1` = two jobs on GPU 0, one on GPU 1).
+- An experiment can only run once at a time (also against a manual `run.py`), whichever worker or GPU it is on.
 - A failed job is retried (scheduler.yaml: retries) and resumes its unfinished run directory. Ctrl-C / SIGTERM on a worker stops its jobs; they stay queued and resume next time.
 - If a worker is killed, `status`/the next worker re-queues its orphaned jobs automatically (after a 30 s grace period).
 """
@@ -36,8 +37,10 @@ def cmd_status(a):
         if j["status"] in ("done", "cancelled") and not a.all: continue
         print(f"{j['id']} {j['status']:<9} prio {j['priority']} {j['exp']:<24} gpu={j['gpu'] or '-'} attempts={j['attempts']} {j['note']}")
     if not a.all and any(j["status"] in ("done", "cancelled") for j in jobs): print("(use --all to include done/cancelled)")
-    gpus = [str(g) for g in config.load("scheduler")["gpus"]]
-    print("GPU leases:", "  ".join(f"{g}:{('worker pid ' + str(Q.gpu_holder(g))) if Q.gpu_holder(g) else 'free'}" for g in gpus))
+    per = {}
+    for j in jobs:
+        if j["status"] == "running" and j["resource"] == "gpu": per.setdefault(j["gpu"], []).append(j["exp"])
+    print("running per GPU:", "  ".join(f"gpu{g}: {', '.join(v)}" for g, v in sorted(per.items())) or "-")
 
 
 def cmd_worker(a):
@@ -51,15 +54,8 @@ def cmd_worker(a):
     def say(m):
         line = f"[{dt.datetime.now():%H:%M:%S}] {m}"; print(line, flush=True); slog.write(line + "\n")
 
-    leases = {}
-    for g in gpus:
-        f = Q.lease_gpu(g)
-        if f is None: say(f"GPU {g} is leased by another worker (pid {Q.gpu_holder(g)}); skipping it")
-        else: leases[g] = f
-    if not leases and cpu_n == 0: sys.exit("no GPU available to this worker")
-    say(f"worker {wid} started: gpus {list(leases)} cpu slots {cpu_n} daemon={a.daemon}")
-
-    slots = {("gpu", g): None for g in leases} | {("cpu", i): None for i in range(cpu_n)}   # slot -> (job, proc)
+    slots = {("gpu", i): None for i in range(len(gpus))} | {("cpu", i): None for i in range(cpu_n)}   # slot -> (job, proc)
+    say(f"worker {wid} started: gpu slots {gpus} cpu slots {cpu_n} daemon={a.daemon}")
     stop = []
     signal.signal(signal.SIGINT, lambda *_: stop.append(1)); signal.signal(signal.SIGTERM, lambda *_: stop.append(1))
     while True:
@@ -79,8 +75,8 @@ def cmd_worker(a):
                 job = q.finish(v[0]["id"], v[1].returncode, sc["retries"]); slots[slot] = None
                 say(f"{job['status'].upper()} {job['exp']} (rc={v[1].returncode}) {job['note']}")
         for slot in [s for s, v in slots.items() if v is None]:                 # fill free slots
-            res, ident = slot
-            job = q.claim(res, wid, ident if res == "gpu" else None)
+            res, i = slot; ident = gpus[i] if res == "gpu" else None
+            job = q.claim(res, wid, ident)
             if job is None: continue
             cmd = [sys.executable, str(Path(__file__).parent / "run.py"), "--exp", job["exp"]]
             if job["force_new"] and not job["force_launched"]:                       # only the very first launch forces a new run;
@@ -105,13 +101,11 @@ def main():
         p.add_argument("--priority", type=int, help="override the experiment's priority (lower runs first)"); p.add_argument("--quiet", action="store_true")
     s = sp.add_parser("submit"); sub_args(s)
     w = sp.add_parser("worker"); w.add_argument("--gpus"); w.add_argument("--cpu-jobs", type=int); w.add_argument("--daemon", action="store_true")
-    r = sp.add_parser("run"); sub_args(r); r.add_argument("--gpus"); r.add_argument("--cpu-jobs", type=int); r.add_argument("--daemon", action="store_true")
     st = sp.add_parser("status"); st.add_argument("--all", action="store_true")
     c = sp.add_parser("cancel"); c.add_argument("exps", nargs="*")
     a = ap.parse_args()
     if a.cmd == "submit": cmd_submit(a)
     elif a.cmd == "worker": cmd_worker(a)
-    elif a.cmd == "run": cmd_submit(a); cmd_worker(a)
     elif a.cmd == "status": cmd_status(a)
     elif a.cmd == "cancel": print("cancelled:", Q.Queue().cancel(a.exps or None))
 

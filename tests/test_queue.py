@@ -54,9 +54,3 @@ def test_stale_requeue_and_cancel(q):
     lock.close()                                                          # run gone -> requeued
     assert q.requeue_stale() == [j["exp"]]
     assert q.cancel(["sens_L"]) == ["sens_L"] and q.counts()["cancelled"] == 1
-
-
-def test_gpu_lease_is_exclusive(q):
-    a = jobs.lease_gpu("0"); assert a is not None
-    assert jobs.lease_gpu("0") is None and jobs.gpu_holder("0") == str(os.getpid())
-    a.close(); b = jobs.lease_gpu("0"); assert b is not None; b.close()

@@ -3,7 +3,7 @@
  job: {id, exp, force_new, priority, seq, resource(gpu|cpu), status, attempts, gpu, worker, pid, submitted, started, finished, rc, note}
  status: pending -> running -> done | failed | cancelled
 Order of execution: (priority, seq) -> jobs submitted later wait behind earlier ones with the same priority; running jobs are never preempted.
-GPUs are leased per worker with flock (queue/gpu_<id>.lock), so two workers can never use the same GPU.
+GPUs are not exclusive: any number of workers/slots may use the same GPU.
 """
 from __future__ import annotations
 
@@ -128,23 +128,3 @@ class Queue:
             c = {}
             for j in st["jobs"]: c[j["status"]] = c.get(j["status"], 0) + 1
             return c
-
-
-# ------------------------------------------------------------------- GPU leases
-def lease_gpu(gpu):
-    """Exclusive lease on a GPU id for this process (released when the process exits). None if held by another worker."""
-    qdir().mkdir(parents=True, exist_ok=True)
-    f = open(qdir() / f"gpu_{gpu}.lock", "a+")
-    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError: f.close(); return None
-    f.seek(0); f.truncate(); f.write(str(os.getpid())); f.flush()
-    return f
-
-
-def gpu_holder(gpu):
-    p = qdir() / f"gpu_{gpu}.lock"
-    if not p.exists(): return None
-    f = open(p, "a+")
-    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); fcntl.flock(f, fcntl.LOCK_UN); return None
-    except BlockingIOError: f.seek(0); return f.read().strip() or "?"
-    finally: f.close()

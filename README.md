@@ -17,7 +17,7 @@ config/                  ALL hyper-parameters (edit these, not the code)
   scheduler.yaml                           GPUs, retries, CPU slots
 qrcalt/                  layout.py (QR geometry, orders, corruption, theory) | tokens.py | data.py | training.py | evaluation.py | config.py | runs.py | jobs.py
 run.py  run ONE experiment | scheduler.py  job queue + workers | report.py  reports | tests/  geometry, collator and queue tests
-queue/                   queue.json + GPU lease files (created by the scheduler)
+queue/                   queue.json (created by the scheduler)
 runs/<exp>/<YYYY-MM-DD_HH-MM>/      checkpoints, final/ model, config.json, status.json, wandb/, wandb_id.txt
 results/<exp>/<ts>/                 eval.json (or baseline.json), samples.json, config.json
 logs/<exp>/<ts>/run.log             full stdout/stderr of every (re)start of that run;  logs/_scheduler/<ts>/ = scheduler + per-job output
@@ -30,7 +30,7 @@ python3.12 -m venv .venv && source .venv/bin/activate
 sudo apt install -y libzbar0
 pip install -r requirements.txt            # if CUDA torch is missing: pip install torch --index-url https://download.pytorch.org/whl/cu128
 wandb login                                # or set wandb.enabled: false in config/train.yaml
-python -m pytest -q tests                  # geometry / theory / collator / queue checks (20 tests)
+python -m pytest -q tests                  # geometry / theory / collator / queue checks (19 tests)
 ```
 
 ## Data (all sizes/filters in config/data.yaml; ~10 GB)
@@ -68,14 +68,15 @@ python run.py --exp base_v3_m0             # train -> evaluate ONE experiment (C
 python run.py --list                       # all runs + status;  --status shows what a launch would do
 
 # queue + workers (single host)
-python scheduler.py run --all              # submit everything not yet complete, then work on the queue with the GPUs in config/scheduler.yaml
-python scheduler.py submit base_v3_m0 sens_L          # add experiments to the queue at any time, also while workers are running
-python scheduler.py worker --gpus 5,6                 # additional worker on other GPUs (a GPU another worker holds is skipped)
-python scheduler.py worker --daemon                   # worker that keeps waiting for new submissions instead of exiting when the queue is empty
-python scheduler.py status [--all]                    # queue (running/pending/failed...) and GPU leases
+python scheduler.py submit --all                      # queue every experiment not yet complete (also: submit base_v3_m0 sens_L ...)
+python scheduler.py worker                            # worker with the GPUs of config/scheduler.yaml: one job per entry
+python scheduler.py worker --gpus 0,0,1               # 2 concurrent jobs on GPU 0, 1 job on GPU 1  (or start `worker --gpus 0` several times)
+python scheduler.py worker --daemon                   # keeps waiting for new submissions instead of exiting when the queue is empty
+python scheduler.py status [--all]                    # queue (running/pending/failed...) and running jobs per GPU
 python scheduler.py cancel [EXP ...]                  # cancel pending jobs (all pending if no name given)
 ```
-Typical use: `nohup python scheduler.py run --all --daemon > scheduler.log 2>&1 &`, then `submit` more whenever you like.
+Typical use: `python scheduler.py submit --all`, then `nohup python scheduler.py worker --gpus 0,0,1,1,2,2,3,3,4,4 --daemon > scheduler.log 2>&1 &`;
+`submit` more whenever you like.
 Priorities (config/experiments.yaml): 1 = core (base, data augmentation, orderings, v2 EC levels, mask classifier), 2 = auto-mask + Table 3 grid,
 3 = v2 DA runs; baselines run on CPU.
 
@@ -84,12 +85,12 @@ Priorities (config/experiments.yaml): 1 = core (base, data augmentation, orderin
   running jobs are never preempted. `submit --priority 0` jumps ahead of pending jobs (not running ones).
 - Running workers pick up new submissions; without `--daemon` a worker exits when nothing is pending or running.
 - Submitting an experiment that is already queued/running, or whose config already completed, is skipped (`--force-new` overrides the latter).
-- Every GPU is leased exclusively (`queue/gpu_<id>.lock`), so several workers never share a GPU; an experiment can run in only one process at
-  a time (`runs/<exp>/.run.lock`), which also protects against a manual `python run.py` on a running experiment (exit code 3).
+- GPUs are **not** exclusive: any number of jobs may share a GPU (mind its memory). An experiment can run in only one process at a time
+  (`runs/<exp>/.run.lock`), which also protects against a manual `python run.py` on a running experiment (exit code 3).
 - A failed job is retried (`retries` in scheduler.yaml) and resumes its unfinished run. Ctrl-C/SIGTERM on a worker stops its jobs, which stay queued
   and resume later. If a worker is killed, its orphaned jobs are re-queued automatically (30 s grace) by `status` or the next worker.
 - Queue state lives in `queue/queue.json` (override with `QR_QUEUE_DIR`); logs in `logs/_scheduler/` (worker logs + one output file per job).
-- Single host only (the locks are file locks); GPU leases only coordinate schedulers, not unrelated processes.
+- Single host only (the locks are file locks).
 
 ### How runs are managed (config hash)
 Every launch resolves the experiment's configuration and hashes what determines the trained model: model, training

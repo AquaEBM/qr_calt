@@ -12,7 +12,8 @@ from calt.models import ModelPipeline
 from calt.trainer import TrainerPipeline
 
 from . import config, runs
-from .tokens import QRCollator, QRDataset, build_tokenizer
+from .pretokenize import PretokCollator, PretokDataset, ensure_tokenized
+from .tokens import build_tokenizer
 
 
 def _wandb_id(run: runs.Run) -> str:
@@ -66,20 +67,20 @@ def train(cfg: dict, run: runs.Run) -> None:
     ex, tr = cfg["experiment"], cfg["train"]
     out = str(run.dir("runs"))
     group = cfg["corruption"]["input_group_bits"]
-    droot = os.path.join(config.data_root(), ex["dataset"])
 
     torch.backends.cuda.matmul.allow_tf32 = bool(tr["tf32"])
     tok = build_tokenizer(group)
-    full = QRDataset.from_file(f"{droot}/train_raw.txt", None, augment=True)
-    test_ds = QRDataset.from_file(f"{droot}/test_raw.txt", None, augment=False)
+    # tokenization happens before training (cached on disk, see qrcalt/pretokenize.py); training only reads token ids
+    dtr = ensure_tokenized(ex["dataset"], "train", ex["version"], ex["order"], group)
+    dte = ensure_tokenized(ex["dataset"], "test", ex["version"], ex["order"], group)
+    full = PretokDataset(dtr, use_bits=bool(ex["damage"]), augment=True)      # DA runs corrupt the raw bits per batch
     # validation = n_val random training samples held out of training (seeded, so identical after a resume)
-    vidx = set(np.random.default_rng(tr["seed"]).choice(len(full), size=tr["n_val"], replace=False).tolist())
-    pick = lambda keep: ([full.input_texts[i] for i in range(len(full)) if (i in vidx) == keep],
-                         [full.target_texts[i] for i in range(len(full)) if (i in vidx) == keep])
-    train_ds = QRDataset(*pick(False), augment=True)
-    val_ds = QRDataset(*pick(True), augment=False)
-    collator = QRCollator(tok, ex["version"], ex["order"], group, damage=ex["damage"],
-                          augmentation=cfg["corruption"]["augmentation"], seed=tr["seed"])
+    vidx = np.random.default_rng(tr["seed"]).choice(len(full), size=tr["n_val"], replace=False)
+    tidx = np.setdiff1d(np.arange(len(full)), vidx)
+    train_ds, val_ds = full.subset(tidx), full.subset(vidx, use_bits=False, augment=False)
+    test_ds = PretokDataset(dte)
+    collator = PretokCollator(tok, ex["version"], ex["order"], group, damage=ex["damage"],
+                              augmentation=cfg["corruption"]["augmentation"], seed=tr["seed"])
     io_dict = {"train_dataset": train_ds, "test_dataset": val_ds, "tokenizer": tok, "data_collator": collator}
     total_steps = math.ceil(len(train_ds) / tr["batch_size"]) * tr["num_train_epochs"]
     warmup_ratio = min(1.0, tr["warmup_steps"] / total_steps)

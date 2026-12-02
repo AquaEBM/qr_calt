@@ -30,7 +30,7 @@ python3.12 -m venv .venv && source .venv/bin/activate
 sudo apt install -y libzbar0
 pip install -r requirements.txt            # if CUDA torch is missing: pip install torch --index-url https://download.pytorch.org/whl/cu128
 wandb login                                # or set wandb.enabled: false in config/train.yaml
-python -m pytest -q tests                  # geometry / theory / collator / queue checks (15 tests)
+python -m pytest -q tests                  # geometry / theory / collator / queue checks (20 tests)
 ```
 
 ## Data (all sizes/filters in config/data.yaml; ~10 GB)
@@ -49,6 +49,18 @@ Each dataset's `meta.json` records the sampling settings; `run.py` and `schedule
 (or with the older head/tail splits) - rebuild with `python -m qrcalt.data build <name> --rebuild`.
 The Tranco checksum is part of every run's config hash, so a different list is a different run.
 `QR_DATA=/path` overrides the data directory.
+
+## Tokenization (before training)
+Each dataset is tokenized **once, before training**: bits are reordered, packed into 4-bit tokens and tokenized together with the targets by
+CALT's tokenizer, and the ids are stored as `.npy` files in `data/<dataset>/tokenized/v{version}_o{order}_g{group}_{train|test}/`
+(~170 MB for a 500k v3 set). Training then reads token ids only and feeds them to CALT's collator through its pre-tokenized path (no tokenizer, no
+string handling per batch); the resulting batches are bit-identical to on-the-fly tokenization (tests/test_pretokenize.py).
+- Caches are built automatically at the first use (file-locked: concurrent jobs wait for one builder), shared by all experiments with the same
+  dataset/order/grouping, and rebuilt automatically when the raw file, the vocabulary or the settings change.
+- Pre-build them (e.g. before launching the scheduler): `python -m qrcalt.pretokenize --all` (or `--exp NAME ...`).
+- **Data-augmentation runs** corrupt the raw bits differently in every batch, so their *inputs* cannot be tokenized in advance: the cache also stores the raw
+  bits, and each batch is corrupted -> reordered -> packed -> mapped to ids by a table lookup (same ids as the tokenizer; tested). Their targets are pre-tokenized.
+- Evaluation tokenizes its (seeded, small) corrupted test sets on the fly.
 
 ## Running
 ```bash

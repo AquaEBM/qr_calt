@@ -16,7 +16,7 @@ config/                  ALL hyper-parameters (edit these, not the code)
   experiments.yaml                         the 48 experiments (43 models + 5 baselines): dataset, order, damage, suites, overrides
   scheduler.yaml                           GPUs, retries, CPU slots
 qrcalt/                  layout.py (QR geometry, orders, corruption, theory) | tokens.py | data.py | training.py | evaluation.py | config.py | runs.py | jobs.py
-run.py  run ONE experiment | scheduler.py  job queue + workers | report.py  reports | tests/  geometry, collator and queue tests
+scheduler.py  job queue + workers (jobs run via qrcalt/job.py) | report.py  reports | tests/  geometry, collator and queue tests
 queue/                   queue.json (created by the scheduler)
 runs/<exp>/<YYYY-MM-DD_HH-MM>/      checkpoints, final/ model, config.json, status.json, wandb/, wandb_id.txt
 results/<exp>/<ts>/                 eval.json (or baseline.json), samples.json, config.json
@@ -45,7 +45,7 @@ Usable = a-z0-9.- only, <=24 chars (<=14 for the v2 L/M/Q/H sets). **All samplin
 - mask classification: random 100k train and 1,000 test domains (disjoint), each rendered with all 8 masks;
 - generalization sets: random word pairs (seeded, `generalization.seed`).
 
-Each dataset's `meta.json` records the sampling settings; `run.py` and `scheduler.py submit` refuse datasets built with different ones
+Each dataset's `meta.json` records the sampling settings; `scheduler.py submit` and every job refuse datasets built with different ones
 (or with the older head/tail splits) - rebuild with `python -m qrcalt.data build <name> --rebuild`.
 The Tranco checksum is part of every run's config hash, so a different list is a different run.
 `QR_DATA=/path` overrides the data directory.
@@ -64,8 +64,7 @@ string handling per batch); the resulting batches are bit-identical to on-the-fl
 
 ## Running
 ```bash
-python run.py --exp base_v3_m0             # train -> evaluate ONE experiment (CUDA_VISIBLE_DEVICES=<id> picks the GPU)
-python run.py --list                       # all runs + status;  --status shows what a launch would do
+python report.py list                     # all runs + completion status
 
 # queue + workers (single host)
 python scheduler.py submit --all                      # queue every experiment not yet complete (also: submit base_v3_m0 sens_L ...)
@@ -86,7 +85,7 @@ Priorities (config/experiments.yaml): 1 = core (base, data augmentation, orderin
 - Running workers pick up new submissions; without `--daemon` a worker exits when nothing is pending or running.
 - Submitting an experiment that is already queued/running, or whose config already completed, is skipped (`--force-new` overrides the latter).
 - GPUs are **not** exclusive: any number of jobs may share a GPU (mind its memory). An experiment can run in only one process at a time
-  (`runs/<exp>/.run.lock`), which also protects against a manual `python run.py` on a running experiment (exit code 3).
+  (`runs/<exp>/.run.lock`; a job that finds it taken exits with code 3 and is not retried).
 - A failed job is retried (`retries` in scheduler.yaml) and resumes its unfinished run. Ctrl-C/SIGTERM on a worker stops its jobs, which stay queued
   and resume later. If a worker is killed, its orphaned jobs are re-queued automatically (30 s grace) by `status` or the next worker.
 - Queue state lives in `queue/queue.json` (override with `QR_QUEUE_DIR`); logs in `logs/_scheduler/` (worker logs + one output file per job).
@@ -103,15 +102,12 @@ Changing `config/eval.yaml` re-runs only the evaluation of finished runs (same r
 Every run stores its resolved config (`runs/.../config.json`, `results/.../config.json`).
 `--status` shows what would happen without doing it. W&B files live in `runs/<exp>/<ts>/wandb/` and the W&B run is named `<exp>/<ts>`.
 
-## Training stability, validation and the evaluated model
-- `train.n_val` random training samples (seeded) are held out as a **validation set**; in-training evaluation (loss + full generation) runs on it every
-  `eval_steps` (5000). The test set is touched once, at the end.
-- With `keep_best: true` the best checkpoint by validation success rate (ties: lower loss) is saved to `runs/<exp>/<ts>/best/` and **becomes `final/`**,
-  which is what `evaluate.py` and the reports use (`final.json` records the source step). A late collapse of training therefore cannot destroy a good model.
-  `early_stopping_patience: N` stops training after N evaluations without improvement (default null = all epochs).
-- Optimizer knobs in `config/train.yaml`: `optimizer`, `adam_beta2`, `adam_epsilon`, `max_grad_norm`, `learning_rate`, `lr_scheduler_type`, `warmup_steps`.
-  If a run reaches ~100% and then diverges, first try `adam_beta2: 0.98` and/or `adam_epsilon: 1.0e-6`, then a lower `learning_rate` (5e-5);
-  each change is a new config hash, i.e. a new run. W&B shows `train/grad_norm` and the learning rate around the collapse.
+## Training, monitoring and the evaluated model
+- `train.n_val` random training samples (seeded) are held out as a monitoring set for the in-training evaluation (loss + full generation, every `eval_steps`);
+  `n_val: 0` monitors on the test set instead. Nothing is selected on either set: **the model of the last training step is saved to `final/`**, and that
+  model is what the evaluation and the reports use. Checkpoints every `save_steps` only serve to resume interrupted runs.
+- Optimizer settings in `config/train.yaml`: `optimizer` (adamw_torch_fused), `adam_beta1/2`, `adam_epsilon`, `weight_decay`, `max_grad_norm`,
+  `learning_rate`, `lr_scheduler_type`, `warmup_steps`. W&B shows `train/grad_norm` and the learning rate.
 
 ## Reports
 ```bash

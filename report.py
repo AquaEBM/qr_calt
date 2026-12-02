@@ -55,8 +55,6 @@ def report_run(exp, ts=None):
         t = cfg["train"]
         L.append(f"- lr {t['learning_rate']} ({t['lr_scheduler_type']}, warmup {t['warmup_steps']} steps), batch {t['batch_size']}, epochs {t['num_train_epochs']}, "
                  f"input group {cfg['corruption']['input_group_bits']} bits, seed {t['seed']}")
-    fin = jload(runs.run_dir("runs", exp, ts) / "final.json")
-    if fin: L.append(f"- evaluated model: {fin['source']} validation checkpoint" + (f" (step {fin['step']}, validation success {pct(fin['val_success'])}%)" if fin["source"] == "best" else ""))
     L.append(f"- run dir: `{runs.run_dir('runs', exp, ts)}`  results: `{runs.run_dir('results', exp, ts)}`\n")
     base, bsrc = baseline_for(ex["dataset"])
     if cfg["kind"] == "baseline":

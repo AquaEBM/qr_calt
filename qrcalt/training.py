@@ -1,12 +1,11 @@
 """Train one model with CALT pipelines (ModelPipeline + TrainerPipeline)."""
 from __future__ import annotations
 
-import functools, glob, json, math, os, shutil, uuid
+import functools, glob, json, math, os, uuid
 
 import numpy as np
 import torch
 from omegaconf import OmegaConf
-from transformers import TrainerCallback
 
 from calt.models import ModelPipeline
 from calt.trainer import TrainerPipeline
@@ -21,46 +20,6 @@ def _wandb_id(run: runs.Run) -> str:
     if not p.exists():
         p.write_text(uuid.uuid4().hex[:8])
     return p.read_text().strip()
-
-
-class BestModel(TrainerCallback):
-    """Keep the best model by validation success rate (ties: lower eval loss) in best/, optionally stop early.
-
-    HF fires on_evaluate (with the eval loss) *before* CALT runs its generation evaluation, so the loss is remembered here and
-    the decision is taken in consider(), which the wrapped evaluate_and_save_generation calls with the fresh success rate."""
-
-    def __init__(self, trainer, best_dir, patience):
-        self.trainer, self.dir, self.patience, self.bad, self.loss = trainer, best_dir, patience, 0, 0.0
-        self.meta_path = os.path.join(best_dir, "best.json")
-        self.best = json.load(open(self.meta_path)) if os.path.exists(self.meta_path) else None   # survives a resume
-
-    def on_evaluate(self, args, state, control, metrics=None, **kw):
-        self.loss = (metrics or {}).get("eval_loss", self.loss)
-
-    def consider(self, success, step):
-        key = (success, -self.loss)
-        if self.best is None or key > tuple(self.best["key"]):
-            self.trainer.save_model(self.dir)
-            self.best = {"step": step, "key": list(key), "success": success, "eval_loss": self.loss}
-            json.dump(self.best, open(self.meta_path, "w"))
-            self.bad = 0
-            print(f"new best model at step {step}: val success {success:.4f}, loss {self.loss:.4g}", flush=True)
-        else:
-            self.bad += 1
-            if self.patience and self.bad >= self.patience:
-                print(f"early stopping: no improvement for {self.bad} evaluations (best step {self.best['step']})", flush=True)
-                self.trainer.control.should_training_stop = True
-
-
-def load_selected_weights(model, directory):
-    f = os.path.join(directory, "model.safetensors")
-    if os.path.exists(f):
-        from safetensors.torch import load_file
-        sd = load_file(f)
-    else:
-        sd = torch.load(os.path.join(directory, "pytorch_model.bin"), map_location="cpu")
-    missing, unexpected = model.load_state_dict(sd, strict=False)
-    if unexpected: raise RuntimeError(f"unexpected keys when loading {directory}: {unexpected[:5]}")
 
 
 def train(cfg: dict, run: runs.Run) -> None:
@@ -79,6 +38,11 @@ def train(cfg: dict, run: runs.Run) -> None:
     tidx = np.setdiff1d(np.arange(len(full)), vidx)
     train_ds, val_ds = full.subset(tidx), full.subset(vidx, use_bits=False, augment=False)
     test_ds = PretokDataset(dte)
+    if tr["n_val"] > 0:   # monitoring set = n_val random training samples held out of training (seeded, identical after a resume)
+        vidx = np.random.default_rng(tr["seed"]).choice(len(full), size=tr["n_val"], replace=False)
+        train_ds, val_ds = full.subset(np.setdiff1d(np.arange(len(full)), vidx)), full.subset(vidx, use_bits=False, augment=False)
+    else:                 # no held-out set: monitor on the test set (nothing is selected on it)
+        train_ds, val_ds = full, test_ds
     collator = PretokCollator(tok, ex["version"], ex["order"], group, damage=ex["damage"],
                               augmentation=cfg["corruption"]["augmentation"], seed=tr["seed"])
     io_dict = {"train_dataset": train_ds, "test_dataset": val_ds, "tokenizer": tok, "data_collator": collator}
@@ -110,34 +74,20 @@ def train(cfg: dict, run: runs.Run) -> None:
         model.forward = fwd
 
     tp = TrainerPipeline.from_io_dict(ctrain, model, io_dict).build()
-    best_cb = BestModel(tp.trainer, f"{out}/best", tr["early_stopping_patience"]) if tr["keep_best"] else None
-    # CALT's in-training evaluation generates up to 512 tokens by default; targets are short. The wrapper also feeds the
-    # generation success rate (exact match) to the best-model callback.
-    gen = functools.partial(tp.trainer.evaluate_and_save_generation, max_length=tr["eval_generation_max_length"])
-    def gen_eval(*a, **k):
-        r = gen(*a, **k)
-        if best_cb and tp.trainer.eval_dataset is val_ds:        # in-training validation only (not the final test pass)
-            best_cb.consider(r, k.get("step", tp.trainer.state.global_step))
-        return r
-    tp.trainer.evaluate_and_save_generation = gen_eval
-
-    for k in ("adam_beta2", "adam_epsilon"):          # not exposed by CALT's config -> set on the HF TrainingArguments directly
+    # CALT's in-training evaluation generates up to 512 tokens by default; targets are short
+    tp.trainer.evaluate_and_save_generation = functools.partial(
+        tp.trainer.evaluate_and_save_generation, max_length=tr["eval_generation_max_length"])
+    for k in ("adam_beta1", "adam_beta2", "adam_epsilon"):   # not exposed by CALT's config -> set on the HF TrainingArguments directly
         setattr(tp.trainer.args, k, tr[k])
-    print(f"optimizer {tr['optimizer']} beta2 {tp.trainer.args.adam_beta2} eps {tp.trainer.args.adam_epsilon} clip {tp.trainer.args.max_grad_norm}")
-    if best_cb: tp.trainer.add_callback(best_cb)
+    a_ = tp.trainer.args
+    print(f"optimizer {tr['optimizer']} betas ({a_.adam_beta1}, {a_.adam_beta2}) eps {a_.adam_epsilon} wd {a_.weight_decay} clip {a_.max_grad_norm}")
 
     ckpts = glob.glob(f"{out}/checkpoint-*")
     print("resuming from", max(ckpts, key=lambda p: int(p.rsplit("-", 1)[1])) if ckpts else "scratch")
     tp.train(resume_from_checkpoint=True if ckpts else None)
-    if best_cb and best_cb.best:                       # final model = best validation checkpoint, not the (possibly collapsed) last one
-        shutil.rmtree(f"{out}/final", ignore_errors=True); shutil.copytree(f"{out}/best", f"{out}/final")
-        src = {"source": "best", "step": best_cb.best["step"], "val_success": best_cb.best["success"]}
-    else:
-        tp.save_model(f"{out}/final"); src = {"source": "last"}
-    json.dump(src, open(f"{out}/final.json", "w")); print("final model:", src)
-    load_selected_weights(tp.trainer.model, f"{out}/final")      # score the selected model (not the last one) on the test set
-    tp.trainer.eval_dataset = test_ds
+    tp.save_model(f"{out}/final")                                  # the model of the last step is the one that gets evaluated
+    tp.trainer.eval_dataset = test_ds                              # final accuracy on the test set
     acc = tp.trainer.evaluate_and_save_generation(max_length=tr["eval_generation_max_length"])
-    json.dump({"exact_match_clean_test": acc, **src}, open(f"{out}/result.json", "w"))
+    json.dump({"exact_match_clean_test": acc}, open(f"{out}/result.json", "w"))
     runs.update_status(run.exp, run.ts, train_done=True)
     print("final exact match:", acc)

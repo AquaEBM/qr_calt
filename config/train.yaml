@@ -2,8 +2,9 @@
 learning_rate: 1.0e-4          # starting learning rate
 lr_scheduler_type: linear      # decays linearly to 0 at the last step (CALT supports: linear | constant)
 warmup_steps: 2000             # converted to CALT's warmup_ratio from the real total step count
-weight_decay: 0.0
-optimizer: adamw_torch
+weight_decay: 0.1
+optimizer: adamw_torch_fused
+adam_beta1: 0.9
 adam_beta2: 0.999              # 0.98 reacts faster to gradient-scale changes (common fix for late-training loss spikes)
 adam_epsilon: 1.0e-8           # 1e-6 damps the huge normalised steps Adam takes after the loss has converged
 max_grad_norm: 1.0             # global gradient clipping
@@ -12,12 +13,9 @@ num_train_epochs: 10
 seed: 42
 bf16: true                     # bf16 autocast on GPU (CALT's TrainingArguments do not expose it)
 tf32: true
-# validation + model selection: n_val random training samples are held out (never trained on) and used for the in-training
-# evaluation. The best checkpoint by validation success rate (ties: lower loss) is kept in best/ and becomes final/, so a late
-# collapse cannot destroy a good model. The test set is only used once, at the end.
+# monitoring: n_val random training samples are held out (never trained on) for the in-training evaluation (loss + generation);
+# 0 = monitor on the test set. The model of the LAST step is saved to final/ and evaluated; nothing is selected on any set.
 n_val: 1000
-keep_best: true
-early_stopping_patience: null  # stop after this many evaluations without improvement (null = train all epochs)
 # --- runtime-only settings (do NOT change a run's config hash) ---
 test_batch_size: 100
 num_workers: 4

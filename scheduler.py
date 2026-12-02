@@ -11,7 +11,7 @@ Queue semantics
 - A running worker picks up jobs submitted after it started. Without --daemon it exits once nothing is pending or running; with --daemon it waits for new submissions.
 - GPUs are NOT exclusive: several jobs can share a GPU (watch its memory). Either start several workers on the same GPU
   (`worker --gpus 0` twice) or repeat the id inside one worker (`worker --gpus 0,0,1` = two jobs on GPU 0, one on GPU 1).
-- An experiment can only run once at a time (also against a manual `run.py`), whichever worker or GPU it is on.
+- An experiment can only run once at a time, whichever worker or GPU it is on.
 - A failed job is retried (scheduler.yaml: retries) and resumes its unfinished run directory. Ctrl-C / SIGTERM on a worker stops its jobs; they stay queued and resume next time.
 - If a worker is killed, `status`/the next worker re-queues its orphaned jobs automatically (after a 30 s grace period).
 """
@@ -78,10 +78,11 @@ def cmd_worker(a):
             res, i = slot; ident = gpus[i] if res == "gpu" else None
             job = q.claim(res, wid, ident)
             if job is None: continue
-            cmd = [sys.executable, str(Path(__file__).parent / "run.py"), "--exp", job["exp"]]
+            cmd = [sys.executable, "-m", "qrcalt.job", "--exp", job["exp"]]
             if job["force_new"] and not job["force_launched"]:                       # only the very first launch forces a new run;
                 cmd.append("--force-new"); q.update(job["id"], force_launched=True)  # retries / restarts resume that run instead
-            env = {**os.environ, "CUDA_VISIBLE_DEVICES": ident if res == "gpu" else ""}
+            env = {**os.environ, "CUDA_VISIBLE_DEVICES": ident if res == "gpu" else "",
+                   "PYTHONPATH": os.pathsep.join([str(Path(__file__).resolve().parent), os.environ.get("PYTHONPATH", "")])}
             proc = subprocess.Popen(cmd, env=env, stdout=open(ldir / "jobs" / f"{job['id']}_{job['exp']}.out", "a"), stderr=subprocess.STDOUT)
             q.update(job["id"], pid=proc.pid); slots[slot] = (job, proc)
             say(f"start {job['exp']} (job {job['id']}, attempt {job['attempts']}) on {'gpu' + ident if res == 'gpu' else 'cpu'}")

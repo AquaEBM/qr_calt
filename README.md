@@ -90,6 +90,16 @@ Changing `config/eval.yaml` re-runs only the evaluation of finished runs (same r
 Every run stores its resolved config (`runs/.../config.json`, `results/.../config.json`).
 `--status` shows what would happen without doing it. W&B files live in `runs/<exp>/<ts>/wandb/` and the W&B run is named `<exp>/<ts>`.
 
+## Training stability, validation and the evaluated model
+- `train.n_val` random training samples (seeded) are held out as a **validation set**; in-training evaluation (loss + full generation) runs on it every
+  `eval_steps` (5000). The test set is touched once, at the end.
+- With `keep_best: true` the best checkpoint by validation success rate (ties: lower loss) is saved to `runs/<exp>/<ts>/best/` and **becomes `final/`**,
+  which is what `evaluate.py` and the reports use (`final.json` records the source step). A late collapse of training therefore cannot destroy a good model.
+  `early_stopping_patience: N` stops training after N evaluations without improvement (default null = all epochs).
+- Optimizer knobs in `config/train.yaml`: `optimizer`, `adam_beta2`, `adam_epsilon`, `max_grad_norm`, `learning_rate`, `lr_scheduler_type`, `warmup_steps`.
+  If a run reaches ~100% and then diverges, first try `adam_beta2: 0.98` and/or `adam_epsilon: 1.0e-6`, then a lower `learning_rate` (5e-5);
+  each change is a new config hash, i.e. a new run. W&B shows `train/grad_norm` and the learning rate around the collapse.
+
 ## Reports
 ```bash
 python report.py list [EXP]                       # runs and completion status

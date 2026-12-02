@@ -1,12 +1,12 @@
 # Training hyper-parameters shared by all models. Per-experiment overrides: `train:` in experiments.yaml.
 learning_rate: 1.0e-4          # starting learning rate
 lr_scheduler_type: linear      # decays linearly to 0 at the last step (CALT supports: linear | constant)
-warmup_steps: 2000             # converted to CALT's warmup_ratio from the real total step count
+warmup_steps: 30000            # converted to CALT's warmup_ratio from the real total step count
 weight_decay: 0.1
 optimizer: adamw_torch_fused
-adam_beta1: 0.9
-adam_beta2: 0.999              # 0.98 reacts faster to gradient-scale changes (common fix for late-training loss spikes)
-adam_epsilon: 1.0e-8           # 1e-6 damps the huge normalised steps Adam takes after the loss has converged
+adam_beta1: 0.95
+adam_beta2: 0.98               # 0.98 reacts faster to gradient-scale changes (common fix for late-training loss spikes)
+adam_epsilon: 1.0e-6           # 1e-6 damps the huge normalised steps Adam takes after the loss has converged
 max_grad_norm: 1.0             # global gradient clipping
 batch_size: 16                 # global batch (one GPU per model)
 num_train_epochs: 10

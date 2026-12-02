@@ -1,5 +1,5 @@
 # Defaults for `scheduler.py worker` (override with --gpus / --cpu-jobs).
-gpus: [0, 1, 2, 3, 4]          # one job slot per entry; repeat an id for several concurrent jobs on that GPU (e.g. [0, 0, 1])
-cpu_jobs: 2                    # concurrent CPU-only jobs (pyzbar baselines)
-retries: 2                     # failed jobs are re-launched and resume from their checkpoint
-poll_seconds: 10               # how often a worker looks at the queue
+gpus: [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]          # one job slot per entry; repeat an id for several concurrent jobs on that GPU (e.g. [0, 0, 1])
+cpu_jobs: 2                                                  # concurrent CPU-only jobs (pyzbar baselines)
+retries: 2                                                   # failed jobs are re-launched and resume from their checkpoint
+poll_seconds: 10                                             # how often a worker looks at the queue

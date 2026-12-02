@@ -30,16 +30,23 @@ python3.12 -m venv .venv && source .venv/bin/activate
 sudo apt install -y libzbar0
 pip install -r requirements.txt            # if CUDA torch is missing: pip install torch --index-url https://download.pytorch.org/whl/cu128
 wandb login                                # or set wandb.enabled: false in config/train.yaml
-python -m pytest -q tests                  # geometry / theory / collator / queue checks (14 tests)
+python -m pytest -q tests                  # geometry / theory / collator / queue checks (15 tests)
 ```
 
 ## Data (all sizes/filters in config/data.yaml; ~10 GB)
 ```bash
 python -m qrcalt.data tranco               # downloads the CURRENT Tranco top-1M into data/ (+ tranco_meta.json: date + sha256)
-python -m qrcalt.data build all            # 30 datasets; skips existing ones.  (or: build v3_L_m0 to build just one)
+python -m qrcalt.data build all            # 30 datasets; skips current ones, flags stale ones.  (or: build v3_L_m0 for one; --rebuild to overwrite)
 python -m qrcalt.data gen                  # 8 generalization sets (English/German/Swahili/shuffle/random/misspelled/leetspeak/no-TLD)
 ```
-Train = first 500k usable domains (a-z0-9.- only, <=24 chars; <=14 for the v2 L/M/Q/H sets), test = last 1k.
+Usable = a-z0-9.- only, <=24 chars (<=14 for the v2 L/M/Q/H sets). **All sampling is random and seeded** (`split.seed` in data.yaml; rank order is ignored):
+- main datasets: random 1,000 test domains and a random, disjoint 500k train sample, both spread over the whole popularity range;
+- auto-mask set: random 500k train sample; test = 1,000 samples per mask drawn from the remaining domains in random order;
+- mask classification: random 100k train and 1,000 test domains (disjoint), each rendered with all 8 masks;
+- generalization sets: random word pairs (seeded, `generalization.seed`).
+
+Each dataset's `meta.json` records the sampling settings; `run.py` and `scheduler.py submit` refuse datasets built with different ones
+(or with the older head/tail splits) - rebuild with `python -m qrcalt.data build <name> --rebuild`.
 The Tranco checksum is part of every run's config hash, so a different list is a different run.
 `QR_DATA=/path` overrides the data directory.
 

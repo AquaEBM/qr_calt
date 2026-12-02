@@ -3,9 +3,15 @@ tranco:
   url: https://tranco-list.eu/top-1m.csv.zip
 filters:
   charset_regex: ^[a-z0-9.\-]+$
+# Dataset sampling is ALWAYS random (seeded, reproducible): from the usable domains (rank order is ignored)
+#   main sets:            test = random n_test, train = random n_train from the rest   (disjoint, both spread over all ranks)
+#   auto-mask set:        train = random n_train; test = per-mask quotas from the remaining domains in random order
+#   mask-classification:  train = random n_train_domains, test = random n_test_domains (disjoint); every domain rendered with all 8 masks
 split:
   n_train: 500000
   n_test: 1000
+  seed: 0
+  selection: random
 auto_mask:
   test_per_mask: 1000
 mask_classification:

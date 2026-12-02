@@ -1,7 +1,7 @@
 """Data construction (all settings from config/data.yaml).
 
   python -m qrcalt.data tranco                 # download the current Tranco top-1M (+ sha256/date)
-  python -m qrcalt.data build [names|all]      # QR datasets: `bits # target` text files under data/<name>/
+  python -m qrcalt.data build [names|all] [--rebuild]   # QR datasets: `bits # target` files under data/<name>/ (+ meta.json with the split)
   python -m qrcalt.data gen                    # the 8 generalization test sets
 """
 from __future__ import annotations
@@ -83,30 +83,66 @@ def write_raw(path, bits, targets):
             f.write(f"{b} # {t}\n")
 
 
+def random_split(lst, n_train, n_test, seed):
+    """Seeded random split of `lst` (rank order is ignored): disjoint random test and train samples (each kept in rank order
+    for readability) plus the remaining domains in random order."""
+    perm = np.random.default_rng(seed).permutation(len(lst))
+    pick = lambda idx: [lst[i] for i in idx]
+    return pick(np.sort(perm[:n_test])), pick(np.sort(perm[n_test:n_test + n_train])), pick(perm[n_test + n_train:])   # test, train, rest
+
+
+def split_cfg(kind, cfg):
+    """The configuration values a dataset's sampling depends on (stored in meta.json, verified before every run)."""
+    sp = cfg["split"]
+    assert sp["selection"] == "random", "only random sampling is implemented"
+    if kind == "main": return dict(sp)
+    if kind == "auto": return {"n_train": sp["n_train"], "seed": sp["seed"], "selection": sp["selection"], "test_per_mask": cfg["auto_mask"]["test_per_mask"]}
+    return {**cfg["mask_classification"], "seed": sp["seed"], "selection": sp["selection"]}
+
+
+def write_meta(name, sp, cfg, **extra):
+    json.dump({**sp, "split_cfg": split_cfg(sp["kind"], cfg), **extra}, open(os.path.join(out_dir(name), "meta.json"), "w"), indent=1)
+
+
+def dataset_is_current(name, cfg=None) -> bool:
+    cfg = cfg or config.load("data")
+    p = os.path.join(out_dir(name), "meta.json")
+    return os.path.exists(p) and json.load(open(p)).get("split_cfg") == split_cfg(cfg["datasets"][name]["kind"], cfg)
+
+
+def check_dataset(name):
+    """Refuse to train/evaluate on a dataset built with a different split (e.g. an old last-1000 split)."""
+    if not dataset_is_current(name):
+        raise SystemExit(f"dataset '{name}' in {out_dir(name)} was built with a different split than config/data.yaml "
+                         f"(or has no meta.json). Rebuild it:  python -m qrcalt.data build {name} --rebuild")
+
+
 def build_main(name, sp, domains, procs, cfg):
     v, ec, mask = sp["version"], sp["ec"], sp["mask"]
-    n_train, n_test = cfg["split"]["n_train"], cfg["split"]["n_test"]
+    n_train, n_test, seed = cfg["split"]["n_train"], cfg["split"]["n_test"], cfg["split"]["seed"]
     lst = usable(domains, sp["maxlen"], capacity(v, ec))
     if len(lst) < n_train + n_test:
         print(f"WARNING {name}: only {len(lst)} usable domains; shrinking train to {len(lst) - n_test}")
         n_train = len(lst) - n_test
-    for split, doms in (("train", lst[:n_train]), ("test", lst[-n_test:])):   # first n_train / last n_test
+    test, train, _ = random_split(lst, n_train, n_test, seed)
+    for split, doms in (("train", train), ("test", test)):
         write_raw(os.path.join(out_dir(name), f"{split}_raw.txt"), [e[0] for e in encode_many(doms, v, ec, mask, procs)], doms)
-    json.dump({**sp, "n_train": n_train, "n_test": n_test, "pool": len(lst)}, open(os.path.join(out_dir(name), "meta.json"), "w"), indent=1)
+    write_meta(name, sp, cfg, n_train=len(train), n_test=len(test), pool=len(lst))
 
 
 def build_auto(name, sp, domains, procs, cfg):
-    """Mask picked by the standard penalty rule. Test: `test_per_mask` held-out samples per mask."""
+    """Mask picked by the standard penalty rule. Train: random sample; test: `test_per_mask` samples per mask drawn from the
+    remaining domains in random order."""
     v, ec = sp["version"], sp["ec"]
     n_train, per_mask = cfg["split"]["n_train"], cfg["auto_mask"]["test_per_mask"]
     lst = usable(domains, sp["maxlen"], capacity(v, ec))
-    tr = lst[:n_train]
+    _, tr, rest = random_split(lst, n_train, 0, cfg["split"]["seed"])
     enc = encode_many(tr, v, ec, None, procs)
     write_raw(os.path.join(out_dir(name), "train_raw.txt"), [e[0] for e in enc], tr)
     hist = np.bincount([e[1] for e in enc], minlength=8)
-    pos, buckets = n_train, {m: [] for m in range(8)}
-    while min(len(b) for b in buckets.values()) < per_mask and pos < len(lst):
-        chunk = lst[pos: pos + 20000]; pos += 20000
+    pos, buckets = 0, {m: [] for m in range(8)}
+    while min(len(b) for b in buckets.values()) < per_mask and pos < len(rest):
+        chunk = rest[pos: pos + 20000]; pos += 20000
         for (b, m), d in zip(encode_many(chunk, v, ec, None, procs), chunk):
             if len(buckets[m]) < per_mask:
                 buckets[m].append((b, d))
@@ -115,20 +151,21 @@ def build_auto(name, sp, domains, procs, cfg):
     rows = [(m, b, d) for m in range(8) for b, d in buckets[m]]
     write_raw(os.path.join(out_dir(name), "test_raw.txt"), [r[1] for r in rows], [r[2] for r in rows])
     open(os.path.join(out_dir(name), "test_mask.txt"), "w").write("\n".join(str(r[0]) for r in rows))
-    json.dump({"train_mask_hist": hist.tolist(), "train_mask_pct": (100 * hist / hist.sum()).round(2).tolist()},
-              open(os.path.join(out_dir(name), "meta.json"), "w"), indent=1)
+    write_meta(name, sp, cfg, train_mask_hist=hist.tolist(), train_mask_pct=(100 * hist / hist.sum()).round(2).tolist())
 
 
 def build_maskcls(name, sp, domains, procs, cfg):
-    """8-way mask classification: the same domains rendered with every mask; test domains disjoint from train."""
+    """8-way mask classification: random train / test domains (disjoint), each rendered with every mask."""
     v, ec = sp["version"], sp["ec"]
     n_tr, n_te = cfg["mask_classification"]["n_train_domains"], cfg["mask_classification"]["n_test_domains"]
     lst = usable(domains, sp["maxlen"], capacity(v, ec))
-    for split, doms in (("train", lst[:n_tr]), ("test", lst[n_tr:n_tr + n_te])):
+    test, train, _ = random_split(lst, n_tr, n_te, cfg["split"]["seed"])
+    for split, doms in (("train", train), ("test", test)):
         bits, tg = [], []
         for m in range(8):
             bits += [e[0] for e in encode_many(doms, v, ec, m, procs)]; tg += [str(m)] * len(doms)
         write_raw(os.path.join(out_dir(name), f"{split}_raw.txt"), bits, tg)
+    write_meta(name, sp, cfg)
 
 
 # -------------------------------------------------- generalization sets
@@ -210,14 +247,15 @@ def main():
     ap.add_argument("cmd", choices=["tranco", "build", "gen"]); ap.add_argument("names", nargs="*")
     ap.add_argument("--procs", type=int, default=os.cpu_count())
     ap.add_argument("--tranco", default=None, help="use this local list instead of downloading")
+    ap.add_argument("--rebuild", action="store_true", help="rebuild datasets that exist (also needed for datasets built with an outdated split)")
     a = ap.parse_args()
     if a.cmd == "tranco": print(fetch_tranco(force=True)); return
     if a.cmd == "gen": build_generalization(a.procs); return
     cfg = config.load("data"); domains = load_domains(a.tranco)
     names = list(cfg["datasets"]) if (not a.names or a.names == ["all"]) else a.names
     for nm in names:
-        if os.path.exists(os.path.join(out_dir(nm), "test_raw.txt")):
-            print("skip (exists)", nm); continue
+        if os.path.exists(os.path.join(out_dir(nm), "test_raw.txt")) and not a.rebuild:
+            print("skip (exists)" if dataset_is_current(nm, cfg) else f"STALE (different split than config/data.yaml) - rerun with --rebuild: {nm}"); continue
         sp, t = cfg["datasets"][nm], time.time()
         {"main": build_main, "auto": build_auto, "maskcls": build_maskcls}[sp["kind"]](nm, sp, domains, a.procs, cfg)
         print(f"built {nm} in {time.time() - t:.0f}s")

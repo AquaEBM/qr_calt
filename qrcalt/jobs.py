@@ -40,13 +40,18 @@ class Queue:
         with self.locked() as st: return list(st["jobs"])
 
     # -------------------------------------------------------------- submit
-    def submit(self, exps, force_new=False, priority=None) -> list[tuple[str, str]]:
+    def submit(self, exps, force_new=False, priority=None, check_data=True) -> list[tuple[str, str]]:
         """Queue experiments. Skips ones that are already pending/running, or complete (unless force_new)."""
         all_exps, out = config.experiments(), []
         todo = []
         for e in exps:
             if e not in all_exps: out.append((e, "unknown experiment")); continue
             cfg = config.resolve(e)
+            if check_data:
+                from . import data
+                if not data.dataset_is_current(cfg["experiment"]["dataset"]):
+                    out.append((e, f"skipped: dataset '{cfg['experiment']['dataset']}' missing or built with another split "
+                                   f"(python -m qrcalt.data build {cfg['experiment']['dataset']} --rebuild)")); continue
             if runs.peek(e, config.config_hash(cfg), config.eval_hash(cfg), force_new) == "skip":
                 out.append((e, "skipped: already complete (use --force-new)")); continue
             todo.append(e)

@@ -25,6 +25,8 @@ def main():
     h, eh = config.config_hash(cfg), config.eval_hash(cfg)
     if a.status:
         print(a.exp, "->", runs.peek(a.exp, h, eh, a.force_new), f"(config hash {h})"); return
+    from qrcalt import data
+    data.check_dataset(cfg["experiment"]["dataset"])     # refuse stale/missing data before any run directory is created
     lock = runs.acquire_run_lock(a.exp)            # one process per experiment at a time (scheduler or manual)
     if lock is None:
         print(f"{a.exp} is already running in another process; not starting a second one"); sys.exit(3)

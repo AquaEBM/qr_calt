@@ -72,8 +72,8 @@ def _data_payload(cfg) -> dict:
     d, spec = cfg["data"], cfg["data"]["spec"]
     p = {"spec": spec, "filters": d["filters"], "tranco_sha256": tranco_sha()}
     if spec["kind"] == "main": p["split"] = d["split"]
-    elif spec["kind"] == "auto": p["split"] = d["split"]["n_train"]; p["auto"] = d["auto_mask"]
-    else: p["maskcls"] = d["mask_classification"]
+    elif spec["kind"] == "auto": p["split"] = {"n_train": d["split"]["n_train"], "seed": d["split"]["seed"], "selection": d["split"]["selection"]}; p["auto"] = d["auto_mask"]
+    else: p["maskcls"] = {**d["mask_classification"], "seed": d["split"]["seed"], "selection": d["split"]["selection"]}
     return p
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy, hashlib, json, os
 from pathlib import Path
+from . import layout as L
 
 from omegaconf import OmegaConf
 
@@ -62,9 +63,12 @@ def resolve(name: str) -> dict:
         "eval": load("eval"),
     }
     if e["kind"] == "model":
-        cfg["model"] = load(e["model"])
-        cfg["train"] = _merge(load("train"), e.get("train", {}))
         cfg["corruption"] = load("corruption")
+        cfg["model"] = load(e["model"])
+        # positions = longest sequence (encoder input; targets are shorter), derived from the QR version
+        cfg["model"]["max_sequence_length"] = max(L.input_length(e["version"], cfg["corruption"]["input_group_bits"]),
+                                                data["datasets"][e["dataset"]]["maxlen"] + 2)
+        cfg["train"] = _merge(load("train"), e.get("train", {}))
     return cfg
 
 

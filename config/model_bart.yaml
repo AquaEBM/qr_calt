@@ -9,4 +9,3 @@ num_decoder_heads: 8
 d_model: 512
 encoder_ffn_dim: 2048
 decoder_ffn_dim: 2048
-max_sequence_length: 1024      # positions; inputs are ~211 tokens with 4-bit grouping

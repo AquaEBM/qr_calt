@@ -27,6 +27,9 @@ REMAINDER_BITS = {1: 0, 2: 7, 3: 7, 4: 7}
 def size_of(version: int) -> int:
     return 17 + 4 * version
 
+def input_length(version: int, group: int) -> int:
+    """Encoder tokens for one code: ceil(size^2 / group) bits-tokens + <s> and </s>. Valid for versions 1-40."""
+    return math.ceil(size_of(version) ** 2 / group) + 2
 
 @lru_cache(maxsize=None)
 def layout(version: int):

@@ -1,0 +1,9 @@
+# Architecture (decode: BART encoder-decoder; classify_mask: encoder only, the decoder_* keys are ignored).
+# max_sequence_length is derived from the QR version, group size and capacity: it is not a setting.
+num_encoder_layers: 6
+num_encoder_heads: 8
+num_decoder_layers: 6
+num_decoder_heads: 8
+d_model: 512
+encoder_ffn_dim: 2048
+decoder_ffn_dim: 2048

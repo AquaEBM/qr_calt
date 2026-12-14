@@ -1,9 +1,8 @@
-calt-x>=1.6.0       # also installs torch / transformers
+calt-x>=1.6.0       # also installs torch / transformers / omegaconf
 segno
-pyzbar              # needs the system library: apt install libzbar0
+pyyaml
 numpy
-matplotlib
 wordfreq
 nltk
-wandb
 pytest
+wandb               # optional (train.yaml: wandb.enabled)

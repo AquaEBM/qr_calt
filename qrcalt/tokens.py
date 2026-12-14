@@ -1,94 +1,83 @@
-"""Vocabulary, dataset and collator (CALT-compatible).
-
-Raw files store `bits # target`, bits in row-major matrix order. Corruption (data augmentation), reordering and
-4-bit grouping all happen in the collator, so the same raw data serves every ordering / augmentation experiment.
-"""
+"""Vocabulary, tokenizer, pre-tokenized datasets and the mask classifier (needs torch / transformers / calt)."""
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset, get_worker_info
+from torch import nn
+from torch.utils.data import Dataset
+from transformers import PretrainedConfig, PreTrainedModel
+from transformers.modeling_outputs import SequenceClassifierOutput
 
-from calt.io.base import StandardDataCollator
-from calt.io.tokenizer import get_tokenizer
-from calt.io.vocabulary.config import VocabConfig
-
-from . import layout as L
-
-CHARS = list("0123456789abcdefghijklmnopqrstuvwxyz.-_")
+from .tokenization import TokenIds
 
 
-def build_tokenizer(group: int):
-    """Chars for targets plus B0..B{2^group-1} for `group`-bit input tokens."""
-    return get_tokenizer(VocabConfig(list(CHARS) + [f"B{i}" for i in range(2 ** group)], {}))
+def build_tokenizer(charset: str, group: int):
+    from calt.io.tokenizer import get_tokenizer
+    from calt.io.vocabulary.config import VocabConfig
+    return get_tokenizer(VocabConfig(list(charset) + [f"B{i}" for i in range(2 ** group)], {}))
+
+
+def token_ids(tok, charset: str, group: int) -> TokenIds:
+    cv = tok.convert_tokens_to_ids
+    return TokenIds(np.array([cv(f"B{v}") for v in range(2 ** group)]), {c: cv(c) for c in charset},
+                    tok.bos_token_id, tok.eos_token_id, tok.pad_token_id, len(tok))
 
 
 def detok(text: str) -> str:
-    """'d t v . g o v' -> 'dtv.gov'"""
     return "".join(text.split())
 
 
-class QRDataset(Dataset):
-    def __init__(self, input_texts, target_texts, augment=False):
-        assert len(input_texts) == len(target_texts)
-        self.input_texts, self.target_texts, self.augment = input_texts, target_texts, augment
+class TokDataset(Dataset):
+    """Items for CALT's pre-tokenized collator path ({'input': ids, 'target': ids}) or, for classification, ({'input_ids', 'labels'})."""
 
-    @classmethod
-    def from_file(cls, path, n=None, augment=False):
-        from calt.io.read import read_data_from_file
-        x, y = read_data_from_file(path, n if n else None)
-        return cls(x, y, augment)
+    def __init__(self, tdir: Path, task: str, masks: np.ndarray):
+        tdir = Path(tdir)
+        self.task, self.masks = task, masks
+        self.inp = np.load(tdir / "inputs.npy", mmap_mode="r")
+        if task == "decode":
+            self.tgt, self.tlen = np.load(tdir / "targets.npy", mmap_mode="r"), np.load(tdir / "tlens.npy")
 
-    def __len__(self): return len(self.input_texts)
+    def __len__(self): return len(self.inp)
 
     def __getitem__(self, i):
-        return {"input": self.input_texts[i], "target": self.target_texts[i], "augment": self.augment}
+        if self.task == "decode":
+            return {"input": self.inp[i].tolist(), "target": self.tgt[i, :self.tlen[i]].tolist()}
+        return {"input_ids": self.inp[i].astype(np.int64), "labels": int(self.masks[i])}
 
 
-def pack_bits(bits: np.ndarray, group: int) -> str:
-    """Zero-pad to a multiple of `group` and pack MSB-first into tokens B<value>."""
-    bits = np.pad(bits, (0, (-len(bits)) % group)).reshape(-1, group)
-    return " ".join(f"B{int(v)}" for v in bits @ (1 << np.arange(group - 1, -1, -1)))
+def classify_collator(batch):
+    ids = torch.tensor(np.stack([b["input_ids"] for b in batch]))
+    return {"input_ids": ids, "attention_mask": torch.ones_like(ids), "labels": torch.tensor([b["labels"] for b in batch])}
 
 
-class QRCollator(StandardDataCollator):
-    """Optional corruption -> reorder -> group bits -> CALT's StandardDataCollator."""
+class MaskClassifierConfig(PretrainedConfig):
+    model_type = "qr_mask_classifier"
 
-    def __init__(self, tokenizer, version: int, order_type: int, group: int, damage: str | None = None,
-                 augmentation: dict | None = None, seed: int = 0):
-        super().__init__(tokenizer)
-        self.version, self.order_type, self.group, self.damage = version, order_type, group, damage
-        self.size = L.size_of(version)
-        self.aug = augmentation or {}
-        self.seed = seed
-        self._rng = None
+    def __init__(self, vocab_size=64, d_model=512, num_layers=6, heads=8, ffn=2048, dropout=0.1, max_len=256, pad_token_id=0, **kw):
+        super().__init__(pad_token_id=pad_token_id, **kw)
+        self.vocab_size, self.d_model, self.num_layers, self.heads, self.ffn, self.dropout, self.max_len = vocab_size, d_model, num_layers, heads, ffn, dropout, max_len
+        self.num_labels = 8                                    # exactly the 8 mask patterns
 
-    @property
-    def rng(self):
-        if self._rng is None:  # lazily per process -> distinct stream per DataLoader worker
-            wi = get_worker_info()
-            self._rng = np.random.default_rng([self.seed, wi.id if wi else 0, torch.initial_seed() % (2**31)])
-        return self._rng
 
-    def _corrupt(self, bits, k_flip, k_burst):
-        if self.damage == "flip":
-            bits, _ = L.flip_random(bits, self.version, k_flip, self.rng)
-        elif self.damage == "burst":
-            bits, _ = L.burst_boxes(bits, self.version, k_burst, self.rng, self.aug["burst_mode"], box=self.aug["burst_size"])
-        return bits
+class MaskClassifier(PreTrainedModel):
+    """Encoder-only Transformer, mean pooling, a linear head with exactly 8 outputs."""
+    config_class = MaskClassifierConfig
 
-    def __call__(self, batch):
-        k_flip = k_burst = 0
-        if self.damage:   # one corruption level per batch
-            k_flip = int(self.rng.integers(0, self.aug["max_flip"] + 1))
-            k_burst = int(self.rng.integers(0, self.aug["max_burst"] + 1))
-        out = []
-        for item in batch:
-            s = item["input"]
-            if self.size * self.size == len(s):          # bit-string input (decoding task)
-                bits = np.frombuffer(s.encode(), dtype=np.uint8) - 48
-                if self.damage and item.get("augment", False):
-                    bits = self._corrupt(bits, k_flip, k_burst)
-                s = pack_bits(L.change_order(bits, self.size, self.order_type), self.group)
-            out.append({"input": s, "target": " ".join(item["target"])})
-        return super().__call__(out)
+    def __init__(self, config):
+        super().__init__(config)
+        self.emb, self.pos = nn.Embedding(config.vocab_size, config.d_model), nn.Embedding(config.max_len, config.d_model)
+        layer = nn.TransformerEncoderLayer(config.d_model, config.heads, config.ffn, config.dropout, activation="gelu", batch_first=True, norm_first=True)
+        self.encoder = nn.TransformerEncoder(layer, config.num_layers, norm=nn.LayerNorm(config.d_model), enable_nested_tensor=False)
+        self.head = nn.Linear(config.d_model, 8)
+        self.post_init()
+
+    def forward(self, input_ids, attention_mask=None, labels=None, **kw):
+        x = self.emb(input_ids) + self.pos(torch.arange(input_ids.shape[1], device=input_ids.device))
+        pad = None if attention_mask is None else attention_mask == 0
+        h = self.encoder(x, src_key_padding_mask=pad)
+        m = torch.ones_like(input_ids, dtype=h.dtype) if attention_mask is None else attention_mask.to(h.dtype)
+        logits = self.head((h * m.unsqueeze(-1)).sum(1) / m.sum(1, keepdim=True))
+        loss = nn.functional.cross_entropy(logits.float(), labels) if labels is not None else None
+        return SequenceClassifierOutput(loss=loss, logits=logits)

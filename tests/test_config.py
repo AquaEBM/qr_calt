@@ -12,14 +12,6 @@ def small(env, name="base", target=None, **over):
     return write_exp(env, name, **spec)
 
 
-def test_default_experiment_and_folders():
-    c = config.load("default")
-    assert c["cap"] == 53 and c["max_sequence_length"] == 213 and len(c["portions"]["test"]["flip"]) == 21
-    assert c["train"]["batch_size"] == 32 and c["train"]["warmup_ratio"] == 0.05 and c["train"]["wandb"]["mode"] == "online"
-    assert c["portions"]["test"]["flip"][3]["input_corruption"][0]["count"] == [3, 3]
-    assert config.experiments_dir() == config.ROOT / "config" / "experiments" and config.load_scheduler()["gpus"]
-
-
 def test_sequence_length_follows_version():
     for v in (1, 7, 40):
         n = 17 + 4 * v

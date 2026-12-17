@@ -1,0 +1,5 @@
+batch_size: 100
+max_new_tokens: null
+portions:
+  clean:
+    - { name: clean, input: model_mask, target: tranco, count: 1000 }

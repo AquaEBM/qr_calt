@@ -19,6 +19,8 @@ post-training benchmarks (any number of named portions). A **portion** is a list
 key by key, **lists and scalars are replaced**, and `null` removes a key (e.g. `portions: {flip: null}` drops that test portion; `aliases.target.x: null` drops an alias).
 A child only needs the files / keys it changes.
 
+The repository's `default` folder is a shared base and is excluded from `python scheduler.py submit --all`.
+
 ## experiment.yaml
 | key | default | meaning |
 |---|---|---|

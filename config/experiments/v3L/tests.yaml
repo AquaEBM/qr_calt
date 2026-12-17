@@ -3,12 +3,12 @@ batch_size: 100
 max_new_tokens: null # null -> QR capacity + 2
 portions: # name -> list of chunks; the result of every chunk and of the whole portion is saved
   clean:
-    - { name: clean, input: mask0, target: tranco, count: 1000 }
+    - { name: clean, input: model_mask, target: tranco, count: 1000 }
   flip: # k random bit flips (distinct texts for every k: all chunks share group 0)
     - {
         for: { k: { range: [0, 20] } },
         name: "flip_${k}",
-        input: mask0,
+        input: model_mask,
         target: tranco,
         count: 1000,
         input_corruption: [{ type: flip, count: "${k}" }],
@@ -17,59 +17,41 @@ portions: # name -> list of chunks; the result of every chunk and of the whole p
     - {
         for: { k: { range: [0, 10] } },
         name: "burst_${k}",
-        input: mask0,
+        input: model_mask,
         target: tranco,
         count: 1000,
         input_corruption:
           [{ type: burst, count: "${k}", size: 3, mode: force1 }],
       }
-  flip_dc: # flips only inside the data codewords
-    - {
-        for: { k: { range: [0, 20] } },
-        name: "dc_${k}",
-        input: mask0,
-        target: tranco,
-        count: 1000,
-        input_corruption: [{ type: flip, count: "${k}", region: dc }],
-      }
-  flip_ecc: # flips only inside the error-correction codewords
-    - {
-        for: { k: { range: [0, 20] } },
-        name: "ecc_${k}",
-        input: mask0,
-        target: tranco,
-        count: 1000,
-        input_corruption: [{ type: flip, count: "${k}", region: ecc }],
-      }
   generalization:
-    - { name: english, input: mask0, target: english_pair, count: 1000 }
-    - { name: german, input: mask0, target: german_pair, count: 1000 }
-    - { name: swahili, input: mask0, target: swahili_pair, count: 1000 }
+    - { name: english, input: model_mask, target: english_pair, count: 5000 }
+    - { name: german, input: model_mask, target: german_pair, count: 5000 }
+    - { name: swahili, input: model_mask, target: swahili_pair, count: 5000 }
     - {
         name: shuffle,
-        input: mask0,
+        input: model_mask,
         target: english_pair,
         target_corruption: shuffle_first_token,
-        count: 1000,
+        count: 5000,
       }
     - {
         name: random_alphabet,
-        input: mask0,
+        input: model_mask,
         target: random_alphabet,
-        count: 1000,
+        count: 5000,
       }
     - {
         name: misspelled,
-        input: mask0,
+        input: model_mask,
         target: english_pair,
         target_corruption: misspell_first_token,
-        count: 1000,
+        count: 5000,
       }
     - {
         name: leetspeak,
-        input: mask0,
+        input: model_mask,
         target: english_pair,
         target_corruption: leetspeak,
-        count: 1000,
+        count: 5000,
       }
-    - { name: no_tld, input: mask0, target: no_tld, count: 1000 }
+    - { name: no_tld, input: model_mask, target: no_tld, count: 5000 }

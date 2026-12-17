@@ -1,11 +1,1 @@
-# Global settings of the experiment. Copy this folder, tweak, and queue it by its folder name. See docs/CONFIG.md.
-# extends: other_experiment      # inherit every file of another experiment folder (deep merge, see docs)
-task: decode                     # decode: predict the text | classify_mask: predict the mask pattern (0-7) with an 8-way classifier
-qr:
-  version: 3                     # 1-40, fixed for the whole dataset
-  ec: L                          # L | M | Q | H, fixed for the whole dataset
-charset: "abcdefghijklmnopqrstuvwxyz0123456789.-_"   # every target character (printable ASCII, no space); defines the output vocabulary
-data_seed: 0                     # seed of everything random in the dataset build
-max_retries: 20                  # per-sample retries of targets that exceed the QR capacity, then they are clipped (logged)
-reading_order: 7                 # 0-7: how the 2-D code is linearised for the model (7 = the paper's best order)
-input_group_bits: 4              # input bits are packed into tokens of this many bits (4 -> 16 symbols)
+extends: default

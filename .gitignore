@@ -5,13 +5,17 @@
 !/requirements.txt
 !/scheduler.py
 
+
 !/tests/
 !/tests/**
 !/qrcalt/
 !/qrcalt/**
-!/config/
-!/config/**
 !/docs/
 !/docs/**
+!/config/
+!/config/experiments/
+!/config/experiments/scheduler.yaml
+!/config/experiments/default/
+!/config/experiments/default/**
 
 __pycache__/

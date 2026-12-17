@@ -8,6 +8,7 @@ sources:
 
 aliases:
   input:
+    model_mask: { mask: 0 }
     mask0: { mask: 0 } # fixed mask 0
     mask_penalty: { mask: penalty } # the standard penalty rule picks the mask
     mask_uniform: { mask: uniform } # uniform over the 8 masks
@@ -144,6 +145,6 @@ aliases:
   input_corruption: {}
 
 train:
-  - { input: mask0, target: tranco, count: 500000 }
+  - { input: model_mask, target: tranco, count: 500000 }
 eval:
-  - { input: mask0, target: tranco, count: 1000 }
+  - { input: model_mask, target: tranco, count: 1000 }

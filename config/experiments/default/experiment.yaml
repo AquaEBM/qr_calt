@@ -1,0 +1,10 @@
+# Shared baseline for the paper reproductions; default is excluded from --all submissions.
+task: decode
+qr:
+  version: 3
+  ec: L
+charset: "abcdefghijklmnopqrstuvwxyz0123456789.-_"
+data_seed: 0
+max_retries: 20
+reading_order: 7
+input_group_bits: 4
